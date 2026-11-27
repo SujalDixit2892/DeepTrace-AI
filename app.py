@@ -122,10 +122,23 @@ def run_video(path, threshold, margin, history, latest, progress=gr.Progress()):
         result = analyze_video(path, manager.predict_rgb, float(threshold), float(margin), progress)
         frame_scores = result.pop('frame_scores')
         md = (f"### {result['assessment']}\n\n"
-              f"**Average fake score** · {result['average_fake_score']:.1%}  \n"
-              f"**Frame agreement** · {result['frames_above_threshold_percent']:.0f}%")
+              f"**Average P(fake)** · {result['average_fake_score']:.1%}  \n"
+              f"**Frame agreement** · {result['frames_above_threshold_percent']:.0f}%"
+              f" &nbsp; · &nbsp; **Peak** · {result['highest_frame_timestamp']}")
         chart = pd.DataFrame(result.pop('chart_data'))
         gallery = result.pop('previews')
+        frame_evidence = result.pop('frame_evidence')
+        first_frame = frame_evidence[0] if frame_evidence else None
+        selected_details = (
+            f"**{first_frame['timestamp']}** · **P(fake) {first_frame['score']:.1%}**"
+            if first_frame else ''
+        )
+        segment_table = pd.DataFrame(
+            [[segment['start_timestamp'], segment['end_timestamp'],
+              segment['sampled_frames'], segment['peak_fake_score']]
+             for segment in result['high_score_segments']],
+            columns=['Start', 'End', 'Samples', 'Peak P(fake)'],
+        )
         result['model'] = Path(MODEL_PATH).name
         os.makedirs('outputs', exist_ok=True)
         report_path = os.path.join('outputs', 'video_analysis_report.json')
@@ -134,12 +147,22 @@ def run_video(path, threshold, margin, history, latest, progress=gr.Progress()):
         history, summary, table = record_analysis(history, 'Video', path, result['assessment'],
                                                   result['average_fake_score'], threshold, margin)
         latest = {'media': 'Video', 'frame_scores': frame_scores}
-        return md, result, chart, gallery, report_path, history, latest, summary, table
+        return (md, result, chart, gallery, report_path, history, latest, summary, table,
+                frame_evidence, first_frame['image'] if first_frame else None,
+                selected_details, segment_table)
     except Exception as exc:
         summary, table = history_view(history)
         return (f'### Video analysis failed\n{exc}', {},
-                pd.DataFrame(columns=['timestamp','p_fake']), [], None,
-                history or [], latest, summary, table)
+                pd.DataFrame(columns=['timestamp','score','series']), [], None,
+                history or [], latest, summary, table, [], None, '',
+                pd.DataFrame(columns=['Start','End','Samples','Peak P(fake)']))
+
+def select_video_frame(frame_evidence, event: gr.SelectData):
+    index = event.index
+    if not isinstance(index, int) or not 0 <= index < len(frame_evidence or []):
+        return None, ''
+    frame = frame_evidence[index]
+    return frame['image'], f"**{frame['timestamp']}** · **P(fake) {frame['score']:.1%}**"
 
 def run_gradcam(path):
     ensure_model()
@@ -170,8 +193,13 @@ def run_compression_test(path):
 CSS = """
 :root{color-scheme:dark}
 body,.gradio-container{background:#080e18!important}
-.gradio-container{max-width:1380px!important;margin:auto!important;padding:24px!important}
+html,body,#root{width:100%;min-width:0;margin:0}
+.gradio-container{width:100%!important;max-width:1440px!important;min-width:0;min-height:100vh;box-sizing:border-box;margin:0 auto!important;padding:clamp(14px,2.4vw,32px)!important}
 .gradio-container,.gradio-container button,.gradio-container input{font-family:Inter,ui-sans-serif,system-ui,sans-serif}
+.analysis-layout{align-items:stretch}
+.analysis-layout>.column{min-width:0!important;max-width:100%;flex:1 1 0!important}
+@media(min-width:680px){.analysis-layout{flex-flow:row nowrap!important}}
+@media(max-width:679px){.analysis-layout{flex-direction:column!important}.analysis-layout>.column{width:100%!important;max-width:100%!important;flex:initial!important}}
 #topbar{padding:8px 4px 18px;border-bottom:1px solid #1c2a3c;margin-bottom:20px}
 #brand{color:#e8f1fb!important;font-size:15px;font-weight:750;letter-spacing:.08em}
 #brand p{color:#e8f1fb!important;margin:0}
@@ -190,7 +218,7 @@ body,.gradio-container{background:#080e18!important}
 .gradio-container input,.gradio-container textarea{background:#0b1421!important}
 footer{display:none!important}
 """
-with gr.Blocks(title='DeepTrace AI | Media Screening', theme=Soft(primary_hue='cyan',secondary_hue='blue',neutral_hue='slate'), css=CSS) as demo:
+with gr.Blocks(title='DeepTrace AI | Media Screening', theme=Soft(primary_hue='cyan',secondary_hue='blue',neutral_hue='slate'), css=CSS, fill_width=True) as demo:
     with gr.Row(elem_id='topbar'):
         gr.Markdown('DEEPTRACE  /  MEDIA SCREENING', elem_id='brand')
         gr.Markdown(MODEL_STATUS, elem_classes=['status'])
@@ -205,6 +233,7 @@ with gr.Blocks(title='DeepTrace AI | Media Screening', theme=Soft(primary_hue='c
 
     history_state = gr.State([])
     latest_state = gr.State(None)
+    video_frame_state = gr.State([])
     with gr.Accordion('Session insights', open=False):
         history_summary = gr.Markdown('**0 recent analyses** &nbsp; · &nbsp; FAKE **0** &nbsp; · &nbsp; REAL **0** &nbsp; · &nbsp; INCONCLUSIVE **0**')
         history_table = gr.Dataframe(headers=HISTORY_COLUMNS,
@@ -216,7 +245,7 @@ with gr.Blocks(title='DeepTrace AI | Media Screening', theme=Soft(primary_hue='c
 
     with gr.Tabs():
         with gr.Tab('Image'):
-            with gr.Row():
+            with gr.Row(elem_classes=['analysis-layout']):
                 with gr.Column(scale=5):
                     image_in = gr.Image(type='filepath', sources=['upload'], label='Upload an image', height=330)
                     with gr.Row():
@@ -260,7 +289,7 @@ with gr.Blocks(title='DeepTrace AI | Media Screening', theme=Soft(primary_hue='c
                          gradcam_output,compression_table],
             )
         with gr.Tab('Video'):
-            with gr.Row():
+            with gr.Row(elem_classes=['analysis-layout']):
                 with gr.Column(scale=5):
                     video_in = gr.Video(sources=['upload'], label='Upload a video', height=300)
                     with gr.Row():
@@ -269,16 +298,41 @@ with gr.Blocks(title='DeepTrace AI | Media Screening', theme=Soft(primary_hue='c
                 with gr.Column(scale=5):
                     video_result = gr.Markdown('### Assessment\n\nYour result will appear here.', elem_classes=['result'])
             with gr.Accordion('Frame evidence', open=False):
-                video_plot = gr.LinePlot(x='timestamp',y='p_fake',title='Frame score over time',x_title='Time (seconds)',y_title='P(fake)',y_lim=[0,1],height=280)
-                video_gallery = gr.Gallery(label='Sampled frames',columns=3,height=230,object_fit='contain')
+                video_plot = gr.LinePlot(x='timestamp', y='score', color='series',
+                                         title='Frame scores and trend', x_title='Time (seconds)',
+                                         y_title='P(fake)', y_lim=[0,1], height=280)
+                gr.Markdown('Click a sampled frame to inspect it at a larger size.')
+                video_gallery = gr.Gallery(label='Highest-scoring sampled frames',
+                                           columns=3, height=230, object_fit='contain')
+                with gr.Row():
+                    video_selected_frame = gr.Image(label='Selected frame', interactive=False)
+                    video_selected_details = gr.Markdown()
+                video_segments = gr.Dataframe(
+                    headers=['Start', 'End', 'Samples', 'Peak P(fake)'],
+                    datatype=['str', 'str', 'number', 'number'],
+                    value=[],
+                    interactive=False,
+                    label='Segments at analysis threshold',
+                )
             with gr.Accordion('Technical details', open=False):
                 video_json = gr.JSON(label='Analysis data')
                 video_report = gr.File(label='Download analysis report')
             video_btn.click(run_video,
                             [video_in,threshold,margin,history_state,latest_state],
                             [video_result,video_json,video_plot,video_gallery,video_report,
-                             history_state,latest_state,history_summary,history_table])
-            video_clear.click(lambda: (None,'',{},pd.DataFrame(columns=['timestamp','p_fake']),[],None),outputs=[video_in,video_result,video_json,video_plot,video_gallery,video_report])
+                             history_state,latest_state,history_summary,history_table,
+                             video_frame_state,video_selected_frame,video_selected_details,
+                             video_segments])
+            video_gallery.select(select_video_frame, [video_frame_state],
+                                 [video_selected_frame,video_selected_details],
+                                 show_progress='hidden')
+            video_clear.click(
+                lambda: (None, '', {}, pd.DataFrame(columns=['timestamp','score','series']),
+                         [], None, [], None, '',
+                         pd.DataFrame(columns=['Start','End','Samples','Peak P(fake)'])),
+                outputs=[video_in,video_result,video_json,video_plot,video_gallery,video_report,
+                         video_frame_state,video_selected_frame,video_selected_details,video_segments],
+            )
         threshold.input(simulate_threshold, [threshold,margin,latest_state], threshold_simulator, queue=False)
         margin.input(simulate_threshold, [threshold,margin,latest_state], threshold_simulator, queue=False)
         latest_state.change(simulate_threshold, [threshold,margin,latest_state], threshold_simulator, queue=False)

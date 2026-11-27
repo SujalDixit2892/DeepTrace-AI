@@ -79,8 +79,10 @@ a confident label.
 
 ### See the evidence
 
-Video results include the average score, frame agreement, highest-scoring
-timestamp, a score chart, and up to six selected frame previews.
+Video results include the average score, frame agreement, and peak timestamp.
+The optional evidence panel shows the frame-score trend, above-threshold
+intervals, and up to six highest-scoring sampled frames that can be opened
+for closer inspection.
 
 </td>
 </tr>
@@ -104,7 +106,9 @@ and does not require an external prediction API.
 </tr>
 </table>
 
-The app opens directly on a compact image and video analysis workspace.
+The app opens directly on a full-width, responsive image and video analysis
+workspace. It keeps both analysis columns side by side on tablet and desktop
+views, and stacks them only on narrow screens.
 Technical details, video frame charts, and session insights are tucked into
 optional panels. Image analysis can also show the exact 224 × 224 model input,
 an on-demand Grad-CAM overlay, and a JPEG compression comparison. These
