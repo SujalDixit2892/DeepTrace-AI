@@ -22,10 +22,10 @@ MODEL_PATH = os.getenv('MODEL_PATH', 'models/final_deepfake_model.keras')
 LOGGER = logging.getLogger(__name__)
 manager = ModelManager(MODEL_PATH)
 try:
-    manager.load(); MODEL_READY = True; MODEL_STATUS = 'Model loaded — CPU inference ready.'
+    manager.load(); MODEL_READY = True
 except Exception:
     LOGGER.exception('Model initialization failed')
-    MODEL_READY = False; MODEL_STATUS = 'Model offline'
+    MODEL_READY = False
 
 def ensure_model():
     if not MODEL_READY: raise RuntimeError(f"Model unavailable. Check {MODEL_PATH} and dependencies.")
@@ -203,8 +203,6 @@ html,body,#root{width:100%;min-width:0;margin:0}
 #topbar{padding:8px 4px 18px;border-bottom:1px solid #1c2a3c;margin-bottom:20px}
 #brand{color:#e8f1fb!important;font-size:15px;font-weight:750;letter-spacing:.08em}
 #brand p{color:#e8f1fb!important;margin:0}
-.status{color:#55d6c2;font-size:12px}
-.status p{color:#55d6c2!important;margin:0}
 #hero{background:radial-gradient(ellipse at 85% 10%,#153b48 0,#102536 38%,#101a2b 82%);border:1px solid #244256;border-radius:18px;padding:24px 28px;margin-bottom:18px}
 #hero h1{color:#f3f7fc;letter-spacing:-.04em;font-size:clamp(26px,4vw,36px);margin:6px 0}
 #hero p{color:#aabbd0;max-width:760px;margin:0}
@@ -221,7 +219,6 @@ footer{display:none!important}
 with gr.Blocks(title='DeepTrace AI | Media Screening', theme=Soft(primary_hue='cyan',secondary_hue='blue',neutral_hue='slate'), css=CSS, fill_width=True) as demo:
     with gr.Row(elem_id='topbar'):
         gr.Markdown('DEEPTRACE  /  MEDIA SCREENING', elem_id='brand')
-        gr.Markdown(MODEL_STATUS, elem_classes=['status'])
     with gr.Column(elem_id='hero'):
         gr.Markdown('# Media review, made clear.')
         gr.Markdown('Analyze an image or video, then open only the evidence you want to inspect.')
