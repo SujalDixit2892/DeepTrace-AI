@@ -60,49 +60,110 @@ def run_video(path, threshold, margin, progress=gr.Progress()):
         return f'### Video analysis failed\n{exc}', {}, pd.DataFrame(columns=['timestamp','p_fake']), [], None
 
 CSS = """
-.gradio-container{max-width:1180px!important;margin:auto!important}body,.gradio-container{background:#0b1220!important}
-#hero{background:linear-gradient(125deg,#101d32,#102b3c 60%,#12394a);border:1px solid #24445b;border-radius:20px;padding:26px}
-#hero h1{color:#f2f8ff;letter-spacing:-1px}#hero p{color:#b6c9d8}.result{border:1px solid #29445a;background:#101d2d;border-radius:14px;padding:16px;min-height:110px}
+:root{color-scheme:dark}
+body,.gradio-container{background:#080e18!important}
+.gradio-container{max-width:1380px!important;margin:auto!important;padding:24px!important}
+.gradio-container,.gradio-container button,.gradio-container input{font-family:Inter,ui-sans-serif,system-ui,sans-serif}
+#topbar{padding:10px 4px 20px;border-bottom:1px solid #1c2a3c;margin-bottom:22px}
+#brand{color:#e8f1fb;font-size:15px;font-weight:750;letter-spacing:.08em}
+#brand p{margin:0}
+.eyebrow{color:#55d6c2;font-size:11px;font-weight:700;letter-spacing:.15em;text-transform:uppercase}
+.eyebrow p{margin:0}
+#hero{background:radial-gradient(ellipse at 85% 10%,#153b48 0,#102536 38%,#101a2b 82%);border:1px solid #244256;border-radius:18px;padding:30px 32px;margin-bottom:18px}
+#hero h1{color:#f3f7fc;letter-spacing:-.04em;font-size:clamp(28px,4vw,40px);margin:8px 0}
+#hero p{color:#aabbd0;max-width:760px}
+.status-card,.metric-card,.panel{background:#0e1826!important;border:1px solid #203148!important;border-radius:14px!important}
+.metric-card{padding:16px 18px;min-height:96px}
+.metric-card h3{color:#8ea4bb;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;margin:0 0 8px}
+.metric-card p{color:#e7f2fc;font-size:19px;font-weight:700;margin:0}
+.section-title h2{color:#e9f1fb;font-size:19px;letter-spacing:-.02em}
+.section-title p,.muted p{color:#91a4ba;font-size:13px}
+.panel{padding:20px!important}
+.result{background:#0e1826!important;border:1px solid #29445a!important;border-radius:14px!important;padding:18px!important;min-height:150px}
+.result h3{color:#ecf5ff}
+.gradio-container button.primary{background:#18a999!important;border:0!important;color:#061a1b!important;font-weight:700}
+.gradio-container button.primary:hover{background:#38c8b7!important}
+.gradio-container .tab-nav{border-bottom:1px solid #203148}
+.gradio-container button.selected{color:#67dfce!important;border-color:#32b9a8!important}
+.gradio-container label{color:#c6d3e2!important}
+.gradio-container input,.gradio-container textarea{background:#0b1421!important}
 footer{display:none!important}
 """
-with gr.Blocks(title='Deepfake Detection Studio', theme=Soft(primary_hue='cyan',secondary_hue='blue',neutral_hue='slate'), css=CSS) as demo:
+with gr.Blocks(title='DeepTrace AI | Media Screening', theme=Soft(primary_hue='cyan',secondary_hue='blue',neutral_hue='slate'), css=CSS) as demo:
+    with gr.Row(elem_id='topbar'):
+        gr.Markdown('DEEPTRACE  /  MEDIA SCREENING', elem_id='brand')
+        gr.Markdown('PRIVATE BY DESIGN  ·  CPU INFERENCE', elem_classes=['eyebrow'])
     with gr.Column(elem_id='hero'):
-        gr.Markdown('# Deepfake Detection Studio\nAI-assisted image and video screening with your trained EfficientNetB0 classifier.')
-        gr.Markdown(f'**Status:** {MODEL_STATUS}')
-    gr.Markdown('Adjust the decision boundary, upload a file, and run analysis. Inference runs on CPU.')
+        gr.Markdown('MEDIA AUTHENTICITY WORKSPACE', elem_classes=['eyebrow'])
+        gr.Markdown('# Screen media. Review the evidence.')
+        gr.Markdown('A local, AI-assisted first-pass review of images and sampled video frames. Scores are indicators for human review, not forensic conclusions.')
+        gr.Markdown(f'**System status:** {MODEL_STATUS}', elem_classes=['muted'])
+
     with gr.Row():
-        threshold = gr.Slider(.1,.9,value=.5,step=.01,label='Fake decision threshold')
-        margin = gr.Slider(0,.2,value=.05,step=.01,label='Inconclusive margin')
+        with gr.Column(elem_classes=['metric-card']):
+            gr.Markdown('### Inference runtime\nCPU only')
+        with gr.Column(elem_classes=['metric-card']):
+            gr.Markdown('### Image screening\nUp to 20 MB')
+        with gr.Column(elem_classes=['metric-card']):
+            gr.Markdown('### Video screening\nUp to 60 seconds')
+        with gr.Column(elem_classes=['metric-card']):
+            gr.Markdown('### Frame sampling\nApproximately 1 FPS')
+
+    with gr.Row(elem_classes=['section-title']):
+        gr.Markdown('## Analysis workspace\nChoose a media type to begin. Adjust the decision settings below before running an analysis.')
+    with gr.Accordion('Decision settings', open=False):
+        with gr.Row():
+            threshold = gr.Slider(.1,.9,value=.5,step=.01,label='Fake decision threshold')
+            margin = gr.Slider(0,.2,value=.05,step=.01,label='Inconclusive margin')
+        gr.Markdown('Scores near the decision boundary are reported as inconclusive. These controls change the displayed classification, not the underlying model score.', elem_classes=['muted'])
+
     with gr.Tabs():
+        with gr.Tab('Overview'):
+            with gr.Row():
+                with gr.Column(elem_classes=['panel']):
+                    gr.Markdown('## Image analysis')
+                    gr.Markdown('Screen a single image with the trained image classifier. Review the score, input metadata, and technical details.')
+                    gr.Markdown('**Accepted:** JPG, PNG, WEBP · **Limit:** 20 MB')
+                with gr.Column(elem_classes=['panel']):
+                    gr.Markdown('## Video analysis')
+                    gr.Markdown('Sample frames from a short clip and inspect how the model score changes over time.')
+                    gr.Markdown('**Accepted:** MP4, MOV, WEBM · **Limit:** 100 MB / 60 sec')
+            with gr.Column(elem_classes=['panel']):
+                gr.Markdown('## Interpreting results')
+                gr.Markdown('The model estimates a fake score for each image or sampled frame. Video analysis aggregates image-level predictions; it does not analyze motion, audio, lip-sync, or temporal consistency. Treat results as screening signals and verify important findings independently.')
         with gr.Tab('Image analysis'):
             with gr.Row():
-                with gr.Column():
-                    image_in = gr.Image(type='filepath', sources=['upload'], label='Image (JPG / PNG / WEBP)', height=330)
+                with gr.Column(scale=5, elem_classes=['panel']):
+                    gr.Markdown('## Image input')
+                    image_in = gr.Image(type='filepath', sources=['upload'], label='Upload image (JPG / PNG / WEBP)', height=330)
                     with gr.Row():
                         image_btn = gr.Button('Analyze image', variant='primary')
                         image_clear = gr.Button('Clear')
-                with gr.Column():
-                    image_result = gr.Markdown(elem_classes=['result'])
+                with gr.Column(scale=5):
+                    gr.Markdown('## Assessment', elem_classes=['section-title'])
+                    image_result = gr.Markdown('Upload an image to see its screening result.', elem_classes=['result'])
                     image_json = gr.JSON(label='Technical details')
             image_btn.click(run_image,[image_in,threshold,margin],[image_result,image_json])
             image_clear.click(lambda: (None,'',{}),outputs=[image_in,image_result,image_json])
         with gr.Tab('Video analysis'):
             with gr.Row():
-                with gr.Column():
-                    video_in = gr.Video(sources=['upload'], label='Video (MP4 / MOV / WEBM)', height=300)
-                    gr.Markdown('Limits: 100 MB, 60 seconds, approximately 1 sampled frame per second.')
+                with gr.Column(scale=5, elem_classes=['panel']):
+                    gr.Markdown('## Video input')
+                    video_in = gr.Video(sources=['upload'], label='Upload video (MP4 / MOV / WEBM)', height=300)
+                    gr.Markdown('Limit: 100 MB, 60 seconds, approximately 1 sampled frame per second.', elem_classes=['muted'])
                     with gr.Row():
                         video_btn = gr.Button('Analyze video',variant='primary')
                         video_clear = gr.Button('Clear')
-                with gr.Column():
-                    video_result = gr.Markdown(elem_classes=['result'])
+                with gr.Column(scale=5):
+                    gr.Markdown('## Assessment', elem_classes=['section-title'])
+                    video_result = gr.Markdown('Upload a video to see its screening result.', elem_classes=['result'])
                     video_json = gr.JSON(label='Technical details')
-            video_plot = gr.LinePlot(x='timestamp',y='p_fake',title='Fake score across sampled frames',x_title='Time (seconds)',y_title='P(fake)',y_lim=[0,1],height=260)
-            video_gallery = gr.Gallery(label='Selected sampled frames',columns=3,height=230,object_fit='contain')
-            video_report = gr.File(label='Download video analysis report (JSON)')
+            video_plot = gr.LinePlot(x='timestamp',y='p_fake',title='Frame score over time',x_title='Time (seconds)',y_title='P(fake)',y_lim=[0,1],height=280)
+            video_gallery = gr.Gallery(label='Sampled frame previews',columns=3,height=230,object_fit='contain')
+            video_report = gr.File(label='Download analysis report (JSON)')
             video_btn.click(run_video,[video_in,threshold,margin],[video_result,video_json,video_plot,video_gallery,video_report])
             video_clear.click(lambda: (None,'',{},pd.DataFrame(columns=['timestamp','p_fake']),[],None),outputs=[video_in,video_result,video_json,video_plot,video_gallery,video_report])
-    gr.Markdown('---\n**Model note:** real = 0, fake = 1. Video screening applies this image classifier to sampled frames; it is not a temporal video model.')
+    gr.Markdown('---\n**Model note:** real = 0, fake = 1. Video screening applies this image classifier to sampled frames; results are not calibrated forensic probabilities.')
 
 if __name__ == '__main__':
     demo.queue(default_concurrency_limit=1, max_size=8).launch(server_name='0.0.0.0', server_port=int(os.getenv('PORT','7860')))

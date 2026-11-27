@@ -104,6 +104,11 @@ and does not require an external prediction API.
 </tr>
 </table>
 
+The app opens on a dashboard overview with CPU/runtime and input-limit
+indicators, separate image and video analysis workspaces, and an expandable
+decision-settings panel. The refreshed interface uses the existing Gradio
+dependencies; it does not add a frontend build step or external service.
+
 ## Run it locally
 
 ### 1. Prerequisites
