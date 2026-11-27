@@ -109,6 +109,12 @@ indicators, separate image and video analysis workspaces, and an expandable
 decision-settings panel. The refreshed interface uses the existing Gradio
 dependencies; it does not add a frontend build step or external service.
 
+The overview also shows the latest 25 analyses for the current Gradio session.
+History is held in memory and records filenames, scores, decisions, and
+threshold settings—not the uploaded media. The threshold simulator reclassifies
+the latest scores as you adjust the decision boundary; it does not rerun
+inference or alter the saved-in-session analysis entry.
+
 ## Run it locally
 
 ### 1. Prerequisites

@@ -60,4 +60,5 @@ def analyze_video(path, predict_rgb, threshold=0.5, margin=0.05, progress=None):
             'sampled_frames': len(scores), 'duration_seconds': round(duration, 2), 'fps': round(fps, 3),
             'sampling_rate': 'approximately 1 FPS', 'highest_frame_timestamp': stamp(points[hi]['timestamp']),
             'highest_frame_fake_score': round(max(scores), 6), 'threshold': threshold,
-            'uncertainty_margin': margin, 'chart_data': points, 'previews': previews}
+            'uncertainty_margin': margin, 'frame_scores': scores,
+            'chart_data': points, 'previews': previews}
