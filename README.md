@@ -104,16 +104,18 @@ and does not require an external prediction API.
 </tr>
 </table>
 
-The app opens on a dashboard overview with CPU/runtime and input-limit
-indicators, separate image and video analysis workspaces, and an expandable
-decision-settings panel. The refreshed interface uses the existing Gradio
-dependencies; it does not add a frontend build step or external service.
+The app opens directly on a compact image and video analysis workspace.
+Technical details, video frame charts, and session insights are tucked into
+optional panels. Image analysis can also show the exact 224 × 224 model input,
+an on-demand Grad-CAM overlay, and a JPEG compression comparison. These
+optional views use the existing CPU model and do not add dependencies or
+external services.
 
-The overview also shows the latest 25 analyses for the current Gradio session.
-History is held in memory and records filenames, scores, decisions, and
-threshold settings—not the uploaded media. The threshold simulator reclassifies
-the latest scores as you adjust the decision boundary; it does not rerun
-inference or alter the saved-in-session analysis entry.
+Session insights include the latest 25 analyses for the current Gradio
+session. History is held in memory and records filenames, scores, decisions,
+and threshold settings—not the uploaded media. The threshold simulator
+reclassifies the latest scores as you adjust the decision boundary; it does
+not rerun inference or alter the saved-in-session analysis entry.
 
 ## Run it locally
 
