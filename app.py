@@ -8,6 +8,7 @@ os.environ.setdefault('OMP_NUM_THREADS', '2')
 from pathlib import Path
 from datetime import datetime
 from io import BytesIO
+from html import escape
 import json
 import logging
 import gradio as gr
@@ -60,6 +61,37 @@ def record_analysis(history, media, filename, assessment, fake_score, threshold,
     summary, table = history_view(updated)
     return updated, summary, table
 
+def image_details_view(meta, decision, score, threshold, margin):
+    cards = [
+        ('Image file', [
+            ('File name', meta['filename']),
+            ('Format', meta['format']),
+            ('File size', f"{meta['file_size_mb']:.3f} MB"),
+            ('Original size', f"{meta['original_width']} × {meta['original_height']} px"),
+            ('Resized for model', 'Yes' if meta['resized_for_model'] else 'No, already 224 × 224'),
+        ]),
+        ('Assessment', [
+            ('Decision', decision['label']),
+            ('P(fake)', f'{score:.2%}'),
+            ('P(real)', f'{1 - score:.2%}'),
+            ('Interpretation', decision['explanation']),
+        ]),
+        ('Model settings', [
+            ('Model', Path(MODEL_PATH).name),
+            ('Fake threshold', f'{float(threshold):.2f}'),
+            ('Inconclusive margin', f'±{float(margin):.2f}'),
+            ('Model input', '224 × 224 RGB; model applies EfficientNet scaling'),
+        ]),
+    ]
+    sections = []
+    for title, fields in cards:
+        rows = ''.join(
+            f'<div><dt>{escape(label)}</dt><dd>{escape(str(value))}</dd></div>'
+            for label, value in fields
+        )
+        sections.append(f'<section><h3>{escape(title)}</h3><dl>{rows}</dl></section>')
+    return f'<div class="image-details">{"".join(sections)}</div>'
+
 def simulate_threshold(threshold, margin, latest):
     if not latest:
         return 'Complete an image or video analysis to simulate a different decision boundary. Changing these controls never reruns the model.'
@@ -100,11 +132,12 @@ def run_image(path, threshold, margin, history, latest, progress=gr.Progress()):
         decision = classify_score(score, float(threshold), float(margin))
         progress(1, desc='Complete')
         md = f"### {decision['label']}\n\n**Fake score** · {score:.1%}"
+        details = image_details_view(meta, decision, score, threshold, margin)
         history, summary, table = record_analysis(history, 'Image', path, decision['label'],
                                                   score, threshold, margin)
         latest = {'media': 'Image', 'fake_score': score}
         empty_compression = pd.DataFrame(columns=['Version', 'P(fake)'])
-        return (md, {**meta, 'assessment': decision['label'], 'fake_score': round(score, 6),
+        return (md, details, {**meta, 'assessment': decision['label'], 'fake_score': round(score, 6),
                      'real_score': round(1-score, 6), 'threshold': float(threshold),
                      'uncertainty_margin': float(margin), 'model': Path(MODEL_PATH).name,
                      'model_input': '224x224 RGB float32; model applies internal EfficientNet scaling'},
@@ -112,7 +145,7 @@ def run_image(path, threshold, margin, history, latest, progress=gr.Progress()):
     except Exception as exc:
         summary, table = history_view(history)
         empty_compression = pd.DataFrame(columns=['Version', 'P(fake)'])
-        return (f'### Image analysis failed\n{exc}', {}, history or [], latest, summary, table,
+        return (f'### Image analysis failed\n{exc}', '', {}, history or [], latest, summary, table,
                 None, None, None, empty_compression)
 
 def run_video(path, threshold, margin, history, latest, progress=gr.Progress()):
@@ -208,6 +241,13 @@ html,body,#root{width:100%;min-width:0;margin:0}
 #hero p{color:#aabbd0;max-width:760px;margin:0}
 .result{background:#0e1826!important;border:1px solid #29445a!important;border-radius:14px!important;padding:18px!important;min-height:100px}
 .result h3{color:#ecf5ff}
+.image-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.image-details section{background:#0e1826;border:1px solid #29445a;border-radius:12px;padding:14px}
+.image-details h3{color:#ecf5ff;font-size:15px;margin:0 0 12px}
+.image-details dl{display:grid;gap:9px;margin:0}
+.image-details dl div{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0}
+.image-details dt{color:#9aadc2;font-size:12px}
+.image-details dd{color:#e3edf8;font-weight:600;margin:0;text-align:left;overflow-wrap:anywhere;line-height:1.45}
 .gradio-container button.primary{background:#18a999!important;border:0!important;color:#061a1b!important;font-weight:700}
 .gradio-container button.primary:hover{background:#38c8b7!important}
 .gradio-container .tab-nav{border-bottom:1px solid #203148;margin-bottom:16px}
@@ -251,25 +291,29 @@ with gr.Blocks(title='DeepTrace AI | Media Screening', theme=Soft(primary_hue='c
                 with gr.Column(scale=5):
                     image_result = gr.Markdown('### Assessment\n\nYour result will appear here.', elem_classes=['result'])
                     with gr.Accordion('Technical details', open=False):
-                        image_json = gr.JSON(label='Analysis data')
+                        image_details = gr.HTML()
+                        with gr.Accordion('Raw analysis data', open=False):
+                            image_json = gr.JSON(label='Analysis data')
             with gr.Accordion('Visual evidence', open=False):
                 with gr.Row():
                     original_preview = gr.Image(label='Uploaded image', interactive=False)
                     model_input_preview = gr.Image(label='Model input · 224 × 224', interactive=False)
-                with gr.Row():
-                    gradcam_btn = gr.Button('Generate Grad-CAM')
-                    compression_btn = gr.Button('Compare compression')
-                gradcam_output = gr.Image(label='Grad-CAM overlay', interactive=False)
-                compression_table = gr.Dataframe(
-                    headers=['Version', 'P(fake)'],
-                    datatype=['str', 'number'],
-                    value=[],
-                    interactive=False,
-                    label='Score by image version',
-                )
+                with gr.Row(elem_classes=['analysis-layout']):
+                    with gr.Column(scale=5):
+                        gradcam_btn = gr.Button('Generate Grad-CAM')
+                        gradcam_output = gr.Image(label='Grad-CAM overlay', interactive=False)
+                    with gr.Column(scale=5):
+                        compression_btn = gr.Button('Compare compression')
+                        compression_table = gr.Dataframe(
+                            headers=['Version', 'P(fake)'],
+                            datatype=['str', 'number'],
+                            value=[],
+                            interactive=False,
+                            label='Score by image version',
+                        )
             image_btn.click(run_image,
                             [image_in,threshold,margin,history_state,latest_state],
-                            [image_result,image_json,history_state,latest_state,history_summary,
+                            [image_result,image_details,image_json,history_state,latest_state,history_summary,
                              history_table,original_preview,model_input_preview,gradcam_output,
                              compression_table])
             gradcam_btn.click(run_gradcam, [image_in], [gradcam_output])
@@ -281,9 +325,10 @@ with gr.Blocks(title='DeepTrace AI | Media Screening', theme=Soft(primary_hue='c
                 queue=False,
             )
             image_clear.click(
-                lambda: (None, '', {}, None, None, None, pd.DataFrame(columns=['Version', 'P(fake)'])),
-                outputs=[image_in,image_result,image_json,original_preview,model_input_preview,
-                         gradcam_output,compression_table],
+                lambda: (None, '', '', {}, None, None, None,
+                         pd.DataFrame(columns=['Version', 'P(fake)'])),
+                outputs=[image_in,image_result,image_details,image_json,original_preview,
+                         model_input_preview,gradcam_output,compression_table],
             )
         with gr.Tab('Video'):
             with gr.Row(elem_classes=['analysis-layout']):
