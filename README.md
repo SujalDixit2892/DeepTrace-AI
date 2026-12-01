@@ -62,6 +62,28 @@ flowchart LR
     D --> K[Chart, previews & JSON report]
 ```
 
+## Screenshots
+
+<p align="center">
+  <img src="screenshots/image-analysis.png" alt="Image analysis with assessment, technical details, and visual evidence" width="900">
+</p>
+<p align="center"><sub>Image analysis, including the model assessment and optional visual evidence tools.</sub></p>
+
+<details>
+<summary><strong>More screenshots: session insights and visual evidence</strong></summary>
+
+<p align="center">
+  <img src="screenshots/session-insights.png" alt="Session insights with recent analysis history and threshold simulation" width="900">
+</p>
+<p align="center"><sub>Recent analyses and threshold simulation for the current session.</sub></p>
+
+<p align="center">
+  <img src="screenshots/visual-evidence.png" alt="Uploaded image, model input, Grad-CAM overlay, and compression comparison" width="900">
+</p>
+<p align="center"><sub>Compare the uploaded image with the model input, Grad-CAM overlay, and JPEG compression scores.</sub></p>
+
+</details>
+
 ## Designed for review
 
 <table>
@@ -208,6 +230,7 @@ DeepTrace-AI/
 ├── Deepfake_Detection_Project.ipynb
 ├── test.ipynb
 ├── requirements.txt
+├── screenshots/                  # README preview images
 └── models/
     └── final_deepfake_model.keras # Trained model used by the app
 ```
