@@ -15,6 +15,7 @@ class ModelManager:
     def __init__(self, model_path='models/final_deepfake_model.keras'):
         self.model_path = Path(model_path)
         self.model = None
+        self._gradcam_components = None
         self._load_lock = Lock()
         self._predict_lock = Lock()
 
@@ -63,6 +64,59 @@ class ModelManager:
     def predict_image_path(self, path):
         with Image.open(path) as im:
             return self.predict_rgb(np.asarray(im.convert('RGB')))
+
+    def gradcam_rgb(self, rgb):
+        model = self.load()
+        import tensorflow as tf
+
+        prepared = self.preprocess_rgb(rgb)
+        batch = np.expand_dims(prepared, 0)
+        with self._predict_lock:
+            if self._gradcam_components is None:
+                try:
+                    backbone = model.get_layer('efficientnetb0')
+                    activation = backbone.get_layer('top_activation').output
+                    feature_model = tf.keras.Model(
+                        backbone.input, [activation, backbone.output]
+                    )
+                    augmentation = model.get_layer('data_augmentation')
+                    pooling = model.get_layer('global_average_pooling2d')
+                    dropout = model.get_layer('dropout')
+                    classifier = model.get_layer('dense')
+                except ValueError as exc:
+                    raise RuntimeError('The loaded model does not support Grad-CAM.') from exc
+                self._gradcam_components = (
+                    feature_model, augmentation, pooling, dropout, classifier
+                )
+            feature_model, augmentation, pooling, dropout, classifier = self._gradcam_components
+
+            with tf.GradientTape() as tape:
+                augmented = augmentation(batch, training=False)
+                activations, features = feature_model(augmented, training=False)
+                pooled = pooling(features)
+                dropped = dropout(pooled, training=False)
+                fake_score = classifier(dropped)
+            gradients = tape.gradient(fake_score, activations)
+            if gradients is None:
+                raise RuntimeError('Could not compute Grad-CAM for this model.')
+
+            weights = tf.reduce_mean(gradients, axis=(1, 2), keepdims=True)
+            heatmap = tf.reduce_sum(weights * activations, axis=-1)
+            heatmap = tf.nn.relu(heatmap)
+            heatmap /= tf.maximum(
+                tf.reduce_max(heatmap, axis=(1, 2), keepdims=True),
+                tf.keras.backend.epsilon(),
+            )
+            heatmap = np.asarray(heatmap[0], dtype=np.float32)
+
+        heatmap = cv2.resize(heatmap, (224, 224), interpolation=cv2.INTER_CUBIC)
+        if not np.isfinite(heatmap).all():
+            raise RuntimeError('Grad-CAM returned an invalid heatmap.')
+        heatmap = np.clip(heatmap, 0.0, 1.0)
+        heatmap_8bit = (heatmap * 255).astype(np.uint8)
+        colored = cv2.applyColorMap(heatmap_8bit, cv2.COLORMAP_TURBO)
+        colored = cv2.cvtColor(colored, cv2.COLOR_BGR2RGB)
+        return cv2.addWeighted(prepared.astype(np.uint8), 0.55, colored, 0.45, 0)
 
 def classify_score(score, threshold=0.5, margin=0.05):
     if score >= threshold + margin:

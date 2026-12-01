@@ -62,6 +62,28 @@ flowchart LR
     D --> K[Chart, previews & JSON report]
 ```
 
+## Screenshots
+
+<p align="center">
+  <img src="screenshots/image-analysis.png" alt="Image analysis with assessment, technical details, and visual evidence" width="900">
+</p>
+<p align="center"><sub>Image analysis, including the model assessment and optional visual evidence tools.</sub></p>
+
+<details>
+<summary><strong>More screenshots: session insights and visual evidence</strong></summary>
+
+<p align="center">
+  <img src="screenshots/session-insights.png" alt="Session insights with recent analysis history and threshold simulation" width="900">
+</p>
+<p align="center"><sub>Recent analyses and threshold simulation for the current session.</sub></p>
+
+<p align="center">
+  <img src="screenshots/visual-evidence.png" alt="Uploaded image, model input, Grad-CAM overlay, and compression comparison" width="900">
+</p>
+<p align="center"><sub>Compare the uploaded image with the model input, Grad-CAM overlay, and JPEG compression scores.</sub></p>
+
+</details>
+
 ## Designed for review
 
 <table>
@@ -79,8 +101,10 @@ a confident label.
 
 ### See the evidence
 
-Video results include the average score, frame agreement, highest-scoring
-timestamp, a score chart, and up to six selected frame previews.
+Video results include the average score, frame agreement, and peak timestamp.
+The optional evidence panel shows the frame-score trend, above-threshold
+intervals, and up to six highest-scoring sampled frames that can be opened
+for closer inspection.
 
 </td>
 </tr>
@@ -103,6 +127,21 @@ and does not require an external prediction API.
 </td>
 </tr>
 </table>
+
+The app opens directly on a full-width, responsive image and video analysis
+workspace. It keeps both analysis columns side by side on tablet and desktop
+views, and stacks them only on narrow screens.
+Technical details, video frame charts, and session insights are tucked into
+optional panels. Image analysis can also show the exact 224 × 224 model input,
+an on-demand Grad-CAM overlay, and a JPEG compression comparison. These
+optional views use the existing CPU model and do not add dependencies or
+external services.
+
+Session insights include the latest 25 analyses for the current Gradio
+session. History is held in memory and records filenames, scores, decisions,
+and threshold settings—not the uploaded media. The threshold simulator
+reclassifies the latest scores as you adjust the decision boundary; it does
+not rerun inference or alter the saved-in-session analysis entry.
 
 ## Run it locally
 
@@ -191,6 +230,7 @@ DeepTrace-AI/
 ├── Deepfake_Detection_Project.ipynb
 ├── test.ipynb
 ├── requirements.txt
+├── screenshots/                  # README preview images
 └── models/
     └── final_deepfake_model.keras # Trained model used by the app
 ```
